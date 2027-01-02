@@ -1,35 +1,52 @@
-# bizarre-bazaar
-A small little project marketplace simulator I'm working on for fun. I'll add a roadmap as I solidify my ideas, and specifications as I write the code.
+# Bizarre Bazaar
 
-# Brainstorming
-I'll create an object for an order that stores the number of shares, bid/ask, listing time, and TTL. I'll keep buy orders and sell orders as the same object unless there's a reason to separate them.
+A marketplace simulator with a limit order matching engine I'm working on for fun. No AI code, 100% pure training data!
 
-Since every buyer must be matched with the best seller at or below their bid, and every seller must be matched with the best buyer at or above their ask, at any time, the automaated broker cares only about the highest bid and the lowest ask, so I'll use a max heap for buyers and min heap for sellers.
+## Features
+- Price-time priority matching with partial fills
+- Order modes: Day, GTC, IOC, FOK
+- Order cancellation
 
-Partial fullfillments will be done just like in real life until an order is fulfilled.
+## Quick start
+Requires Python 3.14+.
 
-If two bids are the same, or two asks are the same, the older order will be prioritized. I'll now be using order modes (Day, GTC, IOC, FOK)
-For now I'll require orders to be in whole numbers of shares and have positive prices, but this will change when I implement fractional shares and a commodities market
+    python -m pytest
 
-Things to keep in mind: Need to add optional limit field to order, and check current market price. I need to consider how to process an order cancellation when I implement that later. And finally, I need to think about how to implement a theoretical spread as a function of trading volume and volatility
+## Usage
 
-Current market price seems to be the the most recently executed trade, so I'll save that in the order book.
+    users = random.sample(range(1, 101), k=10)
 
-I currently take user ids and order ids. I'm considering generating order ids inside of order book
+    order_book = OrderBook()
+    print(order_book.submit_order(users[0], Order_Type.BUY, 10, 49, Order_Mode.Day))
+    print(order_book.submit_order(users[1], Order_Type.SELL, 10, 50, Order_Mode.GTC))
+    print(order_book.submit_order(users[2], Order_Type.SELL, 12, 48, Order_Mode.GTC))
+    print(order_book)
 
-I'll start core logic in Python for now, and likely migrate the backend to C++ later
+# output:
 
-No AI code in this repo. 100% pure training data!
+    Receipt(order_id=0, status=<Order_Status.RESTING: 1>, trades=[], resting=10)
+    Receipt(order_id=1, status=<Order_Status.RESTING: 1>, trades=[], resting=10)
+    Receipt(order_id=2, status=<Order_Status.RESTING: 1>, trades=[6 bought 10x$49.00 from 96. Orders 0 and 2 matched], resting=2)
+    Last: $49.00 Bid: None Ask: $48.00
+    Buy orders:
+    Sell orders:
+    User 96 placed sell order 2 for 2x$48.00 at 1798864091.0812628 set to expire at 1814416091.0812628
+    User 47 placed sell order 1 for 10x$50.00 at 1798864091.081203 set to expire at 1814416091.081203
 
-# Features & bugfixes
-Fixed bug where latest was fulfilled first over earliest and a few off by one and quiet logic errors in the matching and popping logic
+## Order modes
+| Mode | Behavior | Expires |
+|------|----------|---------|
+| Day  | Rests in the book | After 8 hours |
+| GTC  | Rests in the book | After 180 days |
+| IOC  | Fills what it can, discards the rest | Immediately |
+| FOK  | Fills completely or not at all | Immediately |
 
-I moved oid and timestamp generation to within the order book so a user cant fake a earlier time, and can receive the order id in case they want to cancel.
+## Design
+- Max-heap for bids, min-heap for asks
+- Cancelled orders are removed lazily
+- Trades execute at the resting order's price
 
-The order book must start empty. No more history backlog. Every time you submit an order, you will get a receipt containing the order id, order status (resting in order book, fulfilled, or cancelled). Order submission no longer requires an object, you submit fields and the order book handles creation of order object. This includes uid, type (buy/sell), quantity, price, and mode.
-
-Mode is my biggest divergence thus far. Real exchanges do not have a precise TTL, instead there's Day (cancel EOD), GTC (Good till cancel, expires 180 days or when cancelled), IOC (Immediate or cancel, partial fullfillment allowed, but never submitted to order book), and FOK (Fill or kill, partial fullfillment not allowed, and never submitted to order book either).
-
-With this, I've completed a order matching engine with modes and cancellation.
-
-My next goal is a CLI with a common order book saved to disk. This will allow order book permanence and set up for allowing multiple users to submit trades to the same order book
+## Roadmap
+- [ ] CLI
+- [ ] Save the book to disk
+- [ ] Port the matching engine to C++
